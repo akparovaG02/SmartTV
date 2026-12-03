@@ -20,11 +20,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Category
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Whatshot
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -113,21 +113,21 @@ fun SideNavigationRail(
         Spacer(modifier = Modifier.height(12.dp))
 
         NavItem(
-            icon = Icons.Default.Whatshot,
-            label = "В тренде",
-            isSelected = currentScreen is Screen.Trending,
+            icon = Icons.Default.Favorite,
+            label = "Избранное",
+            isSelected = currentScreen is Screen.Favorites,
             isExpanded = isExpanded,
-            onClick = { onNavigate(Screen.Trending) }
+            onClick = { onNavigate(Screen.Favorites) }
         )
 
         Spacer(modifier = Modifier.height(12.dp))
 
         NavItem(
-            icon = Icons.Default.Category,
-            label = "Категории",
-            isSelected = currentScreen is Screen.Categories,
+            icon = Icons.Default.History,
+            label = "История",
+            isSelected = currentScreen is Screen.History,
             isExpanded = isExpanded,
-            onClick = { onNavigate(Screen.Categories) }
+            onClick = { onNavigate(Screen.History) }
         )
 
         Spacer(modifier = Modifier.weight(1f))

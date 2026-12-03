@@ -1,9 +1,10 @@
 package com.example.smarttv.ui.components
 
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,7 +14,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -35,11 +41,14 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.example.smarttv.model.VideoItem
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun VideoCard(
     video: VideoItem,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isFavorite: Boolean = false,
+    onLongClick: (() -> Unit)? = null
 ) {
     var isFocused by remember { mutableStateOf(false) }
 
@@ -54,7 +63,10 @@ fun VideoCard(
             .scale(scale)
             .focusable()
             .onFocusChanged { isFocused = it.isFocused }
-            .clickable { onClick() }
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = onLongClick
+            )
     ) {
         Box(
             modifier = Modifier
@@ -95,7 +107,6 @@ fun VideoCard(
                 }
             }
 
-            // Source Platform Badge (top-left)
             val badgeColor = when (video.source) {
                 "VK VIDEO" -> Color(0xFF0077FF)
                 "RUTUBE" -> Color(0xFFE50914)
@@ -117,7 +128,23 @@ fun VideoCard(
                     .padding(horizontal = 6.dp, vertical = 3.dp)
             )
 
-            // Duration Badge (bottom-right)
+            if (isFavorite) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(8.dp)
+                        .background(Color.Black.copy(alpha = 0.7f), CircleShape)
+                        .padding(4.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Favorite,
+                        contentDescription = "Избранное",
+                        tint = Color(0xFFE50914),
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+            }
+
             val formattedDuration = video.formattedDuration()
             if (formattedDuration.isNotEmpty()) {
                 Text(

@@ -1,9 +1,8 @@
 package com.example.smarttv.ui.screens
 
-import android.content.Intent
-import android.net.Uri
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import android.widget.Toast
 import androidx.annotation.OptIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
@@ -21,8 +20,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.OpenInNew
-import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -30,10 +29,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -48,11 +44,9 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
-import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
-import com.example.smarttv.data.WatchHistoryManager
 import com.example.smarttv.model.PlaybackInfo
 import com.example.smarttv.model.VideoItem
 
@@ -64,10 +58,11 @@ fun PlayerScreen(
     isResolvingStream: Boolean,
     streamErrorMessage: String?,
     onBack: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isFavorite: Boolean = false,
+    onToggleFavorite: () -> Unit = {}
 ) {
     val context = LocalContext.current
-    var playbackSpeed by remember { mutableStateOf(1.0f) }
 
     val exoPlayer = remember {
         ExoPlayer.Builder(context).build().apply {
@@ -77,12 +72,6 @@ fun PlayerScreen(
 
     DisposableEffect(Unit) {
         onDispose {
-            WatchHistoryManager.saveProgress(
-                context = context,
-                video = video,
-                positionMs = exoPlayer.currentPosition,
-                durationMs = exoPlayer.duration
-            )
             exoPlayer.release()
         }
     }
@@ -97,10 +86,6 @@ fun PlayerScreen(
             exoPlayer.setMediaItem(mediaItemBuilder.build())
             exoPlayer.prepare()
         }
-    }
-
-    LaunchedEffect(playbackSpeed) {
-        exoPlayer.playbackParameters = PlaybackParameters(playbackSpeed)
     }
 
     Box(
@@ -133,7 +118,6 @@ fun PlayerScreen(
             )
         }
 
-        // Header Overlay
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -191,60 +175,26 @@ fun PlayerScreen(
                 )
             }
 
-            // Speed Control Action
+            Spacer(modifier = Modifier.size(16.dp))
+
             IconButton(
                 onClick = {
-                    playbackSpeed = when (playbackSpeed) {
-                        1.0f -> 1.25f
-                        1.25f -> 1.5f
-                        1.5f -> 2.0f
-                        2.0f -> 0.75f
-                        else -> 1.0f
-                    }
+                    onToggleFavorite()
+                    val msg = if (!isFavorite) "Добавлено в избранное" else "Удалено из избранного"
+                    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                 },
                 modifier = Modifier
-                    .size(40.dp)
+                    .size(44.dp)
                     .background(Color(0xFF333333), CircleShape)
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Default.Speed,
-                        contentDescription = "Speed",
-                        tint = Color.White,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.size(8.dp))
-
-            // External Player Action
-            if (playbackInfo != null) {
-                IconButton(
-                    onClick = {
-                        try {
-                            val intent = Intent(Intent.ACTION_VIEW).apply {
-                                setDataAndType(Uri.parse(playbackInfo.url), "video/*")
-                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                            }
-                            context.startActivity(intent)
-                        } catch (_: Exception) {}
-                    },
-                    modifier = Modifier
-                        .size(40.dp)
-                        .background(Color(0xFF333333), CircleShape)
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.OpenInNew,
-                        contentDescription = "External Player",
-                        tint = Color.White,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
+                Icon(
+                    imageVector = if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                    contentDescription = "Favorite",
+                    tint = if (isFavorite) Color(0xFFE50914) else Color.White
+                )
             }
         }
 
-        // Stream Loading / Resolving Overlay
         if (isResolvingStream) {
             Box(
                 modifier = Modifier
@@ -270,7 +220,6 @@ fun PlayerScreen(
             }
         }
 
-        // Stream Error Overlay
         if (streamErrorMessage != null) {
             Box(
                 modifier = Modifier

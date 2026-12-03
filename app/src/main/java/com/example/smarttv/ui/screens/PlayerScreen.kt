@@ -2,6 +2,7 @@ package com.example.smarttv.ui.screens
 
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import android.widget.Toast
 import androidx.annotation.OptIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
@@ -19,6 +20,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -55,7 +58,9 @@ fun PlayerScreen(
     isResolvingStream: Boolean,
     streamErrorMessage: String?,
     onBack: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isFavorite: Boolean = false,
+    onToggleFavorite: () -> Unit = {}
 ) {
     val context = LocalContext.current
 
@@ -167,6 +172,25 @@ fun PlayerScreen(
                     fontSize = 16.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            Spacer(modifier = Modifier.size(16.dp))
+
+            IconButton(
+                onClick = {
+                    onToggleFavorite()
+                    val msg = if (!isFavorite) "Добавлено в избранное" else "Удалено из избранного"
+                    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                },
+                modifier = Modifier
+                    .size(44.dp)
+                    .background(Color(0xFF333333), CircleShape)
+            ) {
+                Icon(
+                    imageVector = if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                    contentDescription = "Favorite",
+                    tint = if (isFavorite) Color(0xFFE50914) else Color.White
                 )
             }
         }

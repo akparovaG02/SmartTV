@@ -1,8 +1,11 @@
 package com.example.smarttv.ui
 
-import androidx.lifecycle.ViewModel
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.smarttv.data.FavoritesManager
 import com.example.smarttv.data.SearchRepository
+import com.example.smarttv.data.WatchHistoryManager
 import com.example.smarttv.model.PlaybackInfo
 import com.example.smarttv.model.VideoItem
 import kotlinx.coroutines.Job
@@ -11,12 +14,13 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.util.ArrayDeque
 
 sealed class Screen {
     object Home : Screen()
     object Search : Screen()
-    object Trending : Screen()
-    object Categories : Screen()
+    object Favorites : Screen()
+    object History : Screen()
     object Settings : Screen()
     data class Player(val video: VideoItem) : Screen()
 }
@@ -27,38 +31,102 @@ data class UiState(
     val platformFilter: String = "Все",
     val categoryFilter: String = "Главная",
     val videos: List<VideoItem> = emptyList(),
+    val favorites: List<VideoItem> = emptyList(),
+    val history: List<VideoItem> = emptyList(),
     val isLoading: Boolean = false,
     val errorMessage: String? = null,
     val selectedVideo: VideoItem? = null,
     val playbackInfo: PlaybackInfo? = null,
     val isResolvingStream: Boolean = false,
     val streamErrorMessage: String? = null
-)
+) {
+    fun isFavorite(video: VideoItem): Boolean {
+        return favorites.any { it.stableKey() == video.stableKey() }
+    }
+}
 
-class MainViewModel(
+class MainViewModel @JvmOverloads constructor(
+    application: Application,
     private val repository: SearchRepository = SearchRepository()
-) : ViewModel() {
+) : AndroidViewModel(application) {
 
     private val _uiState = MutableStateFlow(UiState())
     val uiState: StateFlow<UiState> = _uiState.asStateFlow()
 
     private var searchJob: Job? = null
+    private val screenHistory = ArrayDeque<Screen>()
 
     init {
+        loadFavorites()
+        loadHistory()
         loadHomeFeed()
     }
 
+    fun loadFavorites() {
+        val favs = FavoritesManager.getFavorites(getApplication())
+        _uiState.update { it.copy(favorites = favs) }
+    }
+
+    fun loadHistory() {
+        val hist = WatchHistoryManager.getHistoryVideos(getApplication())
+        _uiState.update { it.copy(history = hist) }
+    }
+
+    fun toggleFavorite(video: VideoItem): Boolean {
+        val isFav = FavoritesManager.toggleFavorite(getApplication(), video)
+        loadFavorites()
+        return isFav
+    }
+
+    fun removeFromHistory(video: VideoItem) {
+        WatchHistoryManager.removeFromHistory(getApplication(), video)
+        loadHistory()
+    }
+
+    fun clearHistory() {
+        WatchHistoryManager.clearHistory(getApplication())
+        loadHistory()
+    }
+
     fun navigateTo(screen: Screen) {
+        val currentScreen = _uiState.value.currentScreen
+        if (screen != currentScreen && currentScreen !is Screen.Player) {
+            screenHistory.addLast(currentScreen)
+        }
         _uiState.update { it.copy(currentScreen = screen) }
         when (screen) {
             is Screen.Home -> loadHomeFeed()
-            is Screen.Trending -> loadCategory("Тренды 2025")
+            is Screen.Favorites -> loadFavorites()
+            is Screen.History -> loadHistory()
             is Screen.Search -> {
                 if (_uiState.value.videos.isEmpty()) {
                     loadHomeFeed()
                 }
             }
             is Screen.Player -> playVideo(screen.video)
+            else -> {}
+        }
+    }
+
+    fun navigateBack() {
+        val previousScreen = if (screenHistory.isEmpty()) {
+            Screen.Home
+        } else {
+            screenHistory.removeLast()
+        }
+        _uiState.update {
+            it.copy(
+                currentScreen = previousScreen,
+                selectedVideo = null,
+                playbackInfo = null,
+                isResolvingStream = false,
+                streamErrorMessage = null
+            )
+        }
+        when (previousScreen) {
+            is Screen.Home -> loadHomeFeed()
+            is Screen.Favorites -> loadFavorites()
+            is Screen.History -> loadHistory()
             else -> {}
         }
     }
@@ -99,10 +167,6 @@ class MainViewModel(
         loadQuery(categoryQuery)
     }
 
-    private fun loadCategory(category: String) {
-        loadQuery(category)
-    }
-
     private fun loadCurrentQuery() {
         val q = _uiState.value.searchQuery.ifBlank {
             if (_uiState.value.categoryFilter == "Главная") "новые видео 2025"
@@ -138,6 +202,13 @@ class MainViewModel(
     }
 
     fun playVideo(video: VideoItem) {
+        val currentScreen = _uiState.value.currentScreen
+        if (currentScreen !is Screen.Player) {
+            screenHistory.addLast(currentScreen)
+        }
+        WatchHistoryManager.addVideo(getApplication(), video)
+        loadHistory()
+
         _uiState.update {
             it.copy(
                 currentScreen = Screen.Player(video),
@@ -168,14 +239,6 @@ class MainViewModel(
     }
 
     fun closePlayer() {
-        _uiState.update {
-            it.copy(
-                currentScreen = Screen.Home,
-                selectedVideo = null,
-                playbackInfo = null,
-                isResolvingStream = false,
-                streamErrorMessage = null
-            )
-        }
+        navigateBack()
     }
 }

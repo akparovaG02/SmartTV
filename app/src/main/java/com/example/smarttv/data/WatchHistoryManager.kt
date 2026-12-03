@@ -19,9 +19,27 @@ data class WatchProgress(
 object WatchHistoryManager {
     private const val PREF_NAME = "smart_tv_watch_history"
     private const val KEY_HISTORY = "history_list_v1"
+    private const val MAX_HISTORY_SIZE = 50
 
     private fun getPrefs(context: Context): SharedPreferences {
         return context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+    }
+
+    fun addVideo(context: Context, video: VideoItem) {
+        val currentHistory = getHistory(context).toMutableList()
+        currentHistory.removeAll { it.video.stableKey() == video.stableKey() }
+
+        currentHistory.add(
+            0,
+            WatchProgress(
+                video = video,
+                positionMs = 0L,
+                durationMs = video.durationMs,
+                lastUpdated = System.currentTimeMillis()
+            )
+        )
+
+        saveHistoryList(context, currentHistory)
     }
 
     fun saveProgress(context: Context, video: VideoItem, positionMs: Long, durationMs: Long) {
@@ -34,28 +52,12 @@ object WatchHistoryManager {
             WatchProgress(
                 video = video.copy(durationMs = if (durationMs > 0) durationMs else video.durationMs),
                 positionMs = positionMs,
-                durationMs = if (durationMs > 0) durationMs else video.durationMs
+                durationMs = if (durationMs > 0) durationMs else video.durationMs,
+                lastUpdated = System.currentTimeMillis()
             )
         )
 
-        val jsonArray = JSONArray()
-        for (item in currentHistory.take(20)) {
-            val obj = JSONObject().apply {
-                put("source", item.video.source)
-                put("title", item.video.title)
-                put("channelName", item.video.channelName)
-                put("thumbnailUrl", item.video.thumbnailUrl)
-                put("embedUrl", item.video.embedUrl)
-                put("pageUrl", item.video.pageUrl)
-                put("videoDurationMs", item.video.durationMs)
-                put("positionMs", item.positionMs)
-                put("durationMs", item.durationMs)
-                put("lastUpdated", item.lastUpdated)
-            }
-            jsonArray.put(obj)
-        }
-
-        getPrefs(context).edit().putString(KEY_HISTORY, jsonArray.toString()).apply()
+        saveHistoryList(context, currentHistory)
     }
 
     fun getHistory(context: Context): List<WatchProgress> {
@@ -87,5 +89,40 @@ object WatchHistoryManager {
         } catch (_: Exception) {
             emptyList()
         }
+    }
+
+    fun getHistoryVideos(context: Context): List<VideoItem> {
+        return getHistory(context).map { it.video }
+    }
+
+    fun removeFromHistory(context: Context, video: VideoItem) {
+        val currentHistory = getHistory(context).toMutableList()
+        currentHistory.removeAll { it.video.stableKey() == video.stableKey() }
+        saveHistoryList(context, currentHistory)
+    }
+
+    fun clearHistory(context: Context) {
+        getPrefs(context).edit().remove(KEY_HISTORY).apply()
+    }
+
+    private fun saveHistoryList(context: Context, history: List<WatchProgress>) {
+        val jsonArray = JSONArray()
+        for (item in history.take(MAX_HISTORY_SIZE)) {
+            val obj = JSONObject().apply {
+                put("source", item.video.source)
+                put("title", item.video.title)
+                put("channelName", item.video.channelName)
+                put("thumbnailUrl", item.video.thumbnailUrl)
+                put("embedUrl", item.video.embedUrl)
+                put("pageUrl", item.video.pageUrl)
+                put("videoDurationMs", item.video.durationMs)
+                put("positionMs", item.positionMs)
+                put("durationMs", item.durationMs)
+                put("lastUpdated", item.lastUpdated)
+            }
+            jsonArray.put(obj)
+        }
+
+        getPrefs(context).edit().putString(KEY_HISTORY, jsonArray.toString()).apply()
     }
 }

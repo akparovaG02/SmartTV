@@ -30,7 +30,7 @@ object StreamResolver {
     }
 
     private fun resolveVk(url: String): PlaybackInfo {
-        val videoId = extractVkVideoId(url)
+        val videoId = VkVideoId.fromUrl(url)
         val videoJson = VkClient.getVideoById(videoId)
         val files = videoJson.optJSONObject("files") ?: throw Exception("VK: файлы роликов не найдены")
 
@@ -65,18 +65,6 @@ object StreamResolver {
         }
 
         throw Exception("VK: подходящий поток не найден")
-    }
-
-    private fun extractVkVideoId(url: String): String {
-        val marker = "video"
-        val idx = url.indexOf(marker)
-        if (idx >= 0) {
-            val sub = url.substring(idx + marker.length)
-            val endIdx = sub.indexOf('?').let { if (it >= 0) it else sub.length }
-            val clean = sub.substring(0, endIdx).trim('/')
-            if (clean.isNotEmpty()) return clean
-        }
-        return url
     }
 
     private fun resolveRutube(url: String): PlaybackInfo {

@@ -1,5 +1,6 @@
 package com.example.smarttv.ui.screens
 
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -37,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -54,8 +56,10 @@ fun SearchScreen(
     onQueryChange: (String) -> Unit,
     onSearch: (String) -> Unit,
     onVideoClick: (VideoItem) -> Unit,
+    onToggleFavorite: (VideoItem) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     val searchSuggestions = listOf(
         "Клипы VK", "Фильмы 2025", "Топ Музыка", "Обзор кино",
         "Игровой стрим", "Шоу", "Подкасты", "Авто тренды"
@@ -68,7 +72,6 @@ fun SearchScreen(
             .fillMaxSize()
             .padding(horizontal = 24.dp, vertical = 16.dp)
     ) {
-        // Search Input Bar
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -123,7 +126,6 @@ fun SearchScreen(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        // Quick Suggestions Row
         LazyRow(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             contentPadding = PaddingValues(bottom = 16.dp)
@@ -140,7 +142,6 @@ fun SearchScreen(
             }
         }
 
-        // Search Results
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -199,9 +200,17 @@ fun SearchScreen(
                         contentPadding = PaddingValues(bottom = 24.dp)
                     ) {
                         items(uiState.videos, key = { it.stableKey() }) { video ->
+                            val isFav = uiState.isFavorite(video)
                             VideoCard(
                                 video = video,
-                                onClick = { onVideoClick(video) }
+                                isFavorite = isFav,
+                                onClick = { onVideoClick(video) },
+                                onLongClick = {
+                                    val wasFav = isFav
+                                    onToggleFavorite(video)
+                                    val msg = if (!wasFav) "Добавлено в избранное" else "Удалено из избранного"
+                                    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                                }
                             )
                         }
                     }

@@ -1,5 +1,6 @@
 package com.example.smarttv.ui.screens
 
+import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -35,8 +37,10 @@ fun HomeScreen(
     onPlatformSelected: (String) -> Unit,
     onCategorySelected: (String) -> Unit,
     onVideoClick: (VideoItem) -> Unit,
+    onToggleFavorite: (VideoItem) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     val platforms = listOf("Все", "VK Video", "Rutube", "Дзен", "OK", "PeerTube")
     val categories = listOf("Главная", "Клипы", "Музыка", "Фильмы", "Игры", "Новости", "Юмор", "Технологии", "Авто")
 
@@ -137,9 +141,17 @@ fun HomeScreen(
                         contentPadding = PaddingValues(bottom = 24.dp)
                     ) {
                         items(uiState.videos, key = { it.stableKey() }) { video ->
+                            val isFav = uiState.isFavorite(video)
                             VideoCard(
                                 video = video,
-                                onClick = { onVideoClick(video) }
+                                isFavorite = isFav,
+                                onClick = { onVideoClick(video) },
+                                onLongClick = {
+                                    val wasFav = isFav
+                                    onToggleFavorite(video)
+                                    val msg = if (!wasFav) "Добавлено в избранное" else "Удалено из избранного"
+                                    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                                }
                             )
                         }
                     }

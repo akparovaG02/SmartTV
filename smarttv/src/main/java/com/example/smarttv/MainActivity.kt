@@ -2,6 +2,7 @@ package com.example.smarttv
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Row
@@ -16,6 +17,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.smarttv.ui.MainViewModel
 import com.example.smarttv.ui.Screen
 import com.example.smarttv.ui.components.SideNavigationRail
+import com.example.smarttv.ui.screens.FavoritesScreen
+import com.example.smarttv.ui.screens.HistoryScreen
 import com.example.smarttv.ui.screens.HomeScreen
 import com.example.smarttv.ui.screens.PlayerScreen
 import com.example.smarttv.ui.screens.SearchScreen
@@ -41,13 +44,23 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun MainAppContent(viewModel: MainViewModel = viewModel()) {
     val uiState by viewModel.uiState.collectAsState()
+    BackHandler(enabled = uiState.currentScreen !is Screen.Home) {
+        if (uiState.currentScreen is Screen.Player) {
+            viewModel.closePlayer()
+        } else {
+            viewModel.navigateBack()
+        }
+    }
 
     if (uiState.currentScreen is Screen.Player && uiState.selectedVideo != null) {
+        val selectedVideo = uiState.selectedVideo!!
         PlayerScreen(
-            video = uiState.selectedVideo!!,
+            video = selectedVideo,
             playbackInfo = uiState.playbackInfo,
             isResolvingStream = uiState.isResolvingStream,
             streamErrorMessage = uiState.streamErrorMessage,
+            isFavorite = uiState.isFavorite(selectedVideo),
+            onToggleFavorite = { viewModel.toggleFavorite(selectedVideo) },
             onBack = { viewModel.closePlayer() }
         )
     } else {
@@ -62,12 +75,13 @@ fun MainAppContent(viewModel: MainViewModel = viewModel()) {
             )
 
             when (uiState.currentScreen) {
-                is Screen.Home, is Screen.Trending, is Screen.Categories -> {
+                is Screen.Home -> {
                     HomeScreen(
                         uiState = uiState,
                         onPlatformSelected = { platform -> viewModel.selectPlatformFilter(platform) },
                         onCategorySelected = { category -> viewModel.selectCategoryFilter(category) },
                         onVideoClick = { video -> viewModel.playVideo(video) },
+                        onToggleFavorite = { video -> viewModel.toggleFavorite(video) },
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -77,6 +91,24 @@ fun MainAppContent(viewModel: MainViewModel = viewModel()) {
                         onQueryChange = { query -> viewModel.updateSearchQuery(query) },
                         onSearch = { query -> viewModel.performSearch(query) },
                         onVideoClick = { video -> viewModel.playVideo(video) },
+                        onToggleFavorite = { video -> viewModel.toggleFavorite(video) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                is Screen.Favorites -> {
+                    FavoritesScreen(
+                        uiState = uiState,
+                        onVideoClick = { video -> viewModel.playVideo(video) },
+                        onToggleFavorite = { video -> viewModel.toggleFavorite(video) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                is Screen.History -> {
+                    HistoryScreen(
+                        uiState = uiState,
+                        onVideoClick = { video -> viewModel.playVideo(video) },
+                        onToggleFavorite = { video -> viewModel.toggleFavorite(video) },
+                        onClearHistory = { viewModel.clearHistory() },
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -91,6 +123,7 @@ fun MainAppContent(viewModel: MainViewModel = viewModel()) {
                         onPlatformSelected = { platform -> viewModel.selectPlatformFilter(platform) },
                         onCategorySelected = { category -> viewModel.selectCategoryFilter(category) },
                         onVideoClick = { video -> viewModel.playVideo(video) },
+                        onToggleFavorite = { video -> viewModel.toggleFavorite(video) },
                         modifier = Modifier.weight(1f)
                     )
                 }
